@@ -21,7 +21,8 @@ Registro de outro usuário é tratado como inexistente (404).
 
 ## Campos
 
-**Glicemia:** `valor` (mg/dL, maior que zero, até 999,99), `momento`,
+**Glicemia:** `valor` no cadastro e na edição (mg/dL, numérico, finito,
+maior que zero e com até duas casas decimais, sem teto máximo), `momento`,
 `dataHora` (ISO 8601) e `observacao` opcional (até 255 caracteres).
 
 **Insulina:** `tipo` (texto, até 50), `doseUi` (UI, maior que zero, até

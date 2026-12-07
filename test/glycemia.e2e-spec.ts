@@ -78,8 +78,15 @@ describe('Glicemias (e2e)', () => {
         .expect(201));
 
     it.each([
+      ['valor vazio', { valor: '' }, 'valor'],
+      ['texto', { valor: 'abc' }, 'valor'],
+      ['texto numérico', { valor: '123' }, 'valor'],
+      ['NaN', { valor: 'NaN' }, 'valor'],
+      ['Infinity', { valor: 'Infinity' }, 'valor'],
+      ['-Infinity', { valor: '-Infinity' }, 'valor'],
+      ['zero', { valor: 0 }, 'valor'],
       ['valor negativo', { valor: -1 }, 'valor'],
-      ['valor acima do limite', { valor: 1000 }, 'valor'],
+      ['mais de duas casas decimais', { valor: 123.456 }, 'valor'],
       ['momento fora da lista', { momento: 'ao_dormir' }, 'momento'],
       ['data em outro formato', { dataHora: '14-04-2026' }, 'dataHora'],
       ['data inexistente', { dataHora: '2026-02-30T08:00:00Z' }, 'dataHora'],
@@ -97,6 +104,43 @@ describe('Glicemias (e2e)', () => {
       expect(
         (res.body as ErrorResponseDto).details?.map((d) => d.field),
       ).toContain(campo);
+    });
+
+    it('campo valor ausente retorna 400', async () => {
+      const semValor = {
+        momento: medicao.momento,
+        dataHora: medicao.dataHora,
+        observacao: medicao.observacao,
+      };
+      const res = await api(tokenA).post(semValor).expect(400);
+      expect(
+        (res.body as ErrorResponseDto).details?.map((d) => d.field),
+      ).toContain('valor');
+    });
+
+    it.each([
+      ['inteiro positivo', 70],
+      ['decimal com uma casa', 70.5],
+      ['decimal com duas casas', 70.55],
+      ['valor 999,99', 999.99],
+      ['valor 1000', 1000],
+      ['inteiro positivo alto', 1234567890.12],
+    ])('aceita %s', async (_nome, valor) => {
+      const res = await api(tokenA)
+        .post({ ...medicao, valor })
+        .expect(201);
+      expect((res.body as GlycemiaResponseDto).valor).toBe(valor);
+    });
+
+    it('persiste e recupera um valor alto sem truncamento', async () => {
+      const valor = 1234567890.12;
+      const respostaCriacao = await api(tokenA)
+        .post({ ...medicao, valor })
+        .expect(201);
+      const criado = respostaCriacao.body as GlycemiaResponseDto;
+      const recuperado = (await api(tokenA).get(criado.id).expect(200))
+        .body as GlycemiaResponseDto;
+      expect(recuperado.valor).toBe(valor);
     });
   });
 
@@ -182,15 +226,42 @@ describe('Glicemias (e2e)', () => {
       expect(body.momento).toBe('JEJUM');
     });
 
-    it('PATCH inválido retorna 400', async () => {
-      await api(tokenA).patch(idA, { valor: 0 }).expect(400);
-      await api(tokenA).patch(idA, {}).expect(400);
+    it.each([
+      ['zero', 0],
+      ['negativo', -1],
+      ['mais de duas casas decimais', 123.456],
+      ['texto', 'abc'],
+      ['texto numérico', '123'],
+      ['NaN', 'NaN'],
+      ['Infinity', 'Infinity'],
+      ['-Infinity', '-Infinity'],
+    ])('PATCH rejeita %s', async (_nome, valor) => {
+      await api(tokenA).patch(idA, { valor }).expect(400);
     });
+
+    it('PATCH vazio retorna 400', () => api(tokenA).patch(idA, {}).expect(400));
 
     it('PATCH de outro usuário não altera nada (404)', async () => {
       await api(tokenB).patch(idA, { valor: 50 }).expect(404);
       const res = await api(tokenA).get(idA).expect(200);
       expect((res.body as GlycemiaResponseDto).valor).toBe(250);
+    });
+
+    it.each([
+      ['inteiro positivo', 70],
+      ['decimal com uma casa', 70.5],
+      ['decimal com duas casas', 70.55],
+      ['valor 999,99', 999.99],
+      ['valor 1000', 1000],
+      ['valor alto', 1234567890.12],
+    ])('PATCH aceita e recupera %s', async (_nome, valor) => {
+      const atualizado = (await api(tokenA).patch(idA, { valor }).expect(200))
+        .body as GlycemiaResponseDto;
+      expect(atualizado.valor).toBe(valor);
+
+      const recuperado = (await api(tokenA).get(idA).expect(200))
+        .body as GlycemiaResponseDto;
+      expect(recuperado.valor).toBe(valor);
     });
 
     it('DELETE de outro usuário retorna 404 e não apaga', async () => {

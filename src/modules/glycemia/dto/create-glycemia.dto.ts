@@ -1,5 +1,6 @@
 import { IsNotFutureDateTime } from '../../../common/decorators/is-not-future-date-time.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsDateString,
   IsEnum,
@@ -7,18 +8,17 @@ import {
   IsOptional,
   IsPositive,
   IsString,
-  Max,
   MaxLength,
 } from 'class-validator';
 import { MomentoGlicemia } from '../enums/momento-glicemia.enum';
 
 // O status (NORMAL/ALTA/BAIXA) não faz parte da entrada: é calculado pela API.
 export class CreateGlycemiaDto {
-  // decimal(5,2) no banco: até 999,99
+  // Valor em mg/dL, positivo, finito e com até duas casas decimais.
   @ApiProperty({ example: 110, description: 'Valor em mg/dL' })
+  @Type(() => Object)
   @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 2 })
   @IsPositive()
-  @Max(999.99)
   valor!: number;
 
   @ApiProperty({ enum: MomentoGlicemia, example: MomentoGlicemia.JEJUM })
