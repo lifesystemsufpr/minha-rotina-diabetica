@@ -43,8 +43,7 @@ export class ProfileController {
 
   @Patch()
   @ApiOperation({
-    summary:
-      'Atualiza dados pessoais e contato de emergência do usuário autenticado',
+    summary: 'Atualiza dados de saúde do usuário autenticado',
   })
   @ApiOkResponse({ type: ProfileResponseDto })
   @ApiBadRequestResponse({
