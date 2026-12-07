@@ -21,9 +21,7 @@ export class Glicemia {
   dataHora: Date;
 
   @Column({
-    type: 'decimal',
-    precision: 5,
-    scale: 2,
+    type: 'double',
     transformer: columnNumericTransformer,
   })
   valor: number;
