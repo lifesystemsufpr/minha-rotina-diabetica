@@ -139,11 +139,13 @@ Cadastro com data de nascimento de amanhã, feito depois das 21h, responde 400.
 4. `GET /api/home/summary`, `GET /api/profile` e `GET /api/users/me`: 200.
 5. `PATCH /api/profile` com os quatro dados (Preparação, passo 6): a resposta
    traz `perfilCompleto: true`, e `GET /api/glycemias` passa a dar 200.
-6. Envie `contatoEmergencia` no cadastro ou no `PATCH /api/profile`: é aceito
-   e ignorado, e não aparece em nenhuma resposta.
-7. No banco, as colunas `contato_emergencia_*` **continuam**: a remoção está
-   adiada até confirmação (#48). Os contatos já gravados ficam intactos, e
-   `npm run migration:show` não lista a `RemoveContatoEmergencia`.
+6. Envie `contatoEmergencia` no cadastro ou no `PATCH /api/profile`: ambos
+   respondem 400 porque o campo não faz parte dos DTOs; as respostas de perfil
+   e usuário também não incluem essa propriedade.
+7. Ao aplicar `1795339200000-RemoveContatoEmergenciaComCopia`, confirme que as
+   colunas `contato_emergencia_*` saíram de `perfis` e os valores preenchidos
+   foram copiados para `perfis_contato_emergencia_backup`. `migration:show`
+   deve marcar essa migration como aplicada.
 
 Mais detalhes em [`cadastro-em-etapas.md`](cadastro-em-etapas.md).
 
@@ -153,7 +155,7 @@ Mais detalhes em [`cadastro-em-etapas.md`](cadastro-em-etapas.md).
 | --- | --- |
 | API iniciada com o banco fora do ar | Tenta conectar 9 vezes e encerra com erro, sem subir pela metade. O log não mostra a senha |
 | Banco cai com a API no ar | As rotas respondem 500 no formato padrão, sem SQL nem stack trace. Quando o banco volta, a API volta a responder sem precisar reiniciar |
-| Swagger contra o código | 29 rotas. Todas as rotas bloqueadas pelo perfil documentam 403, `perfilCompleto` aparece no cadastro, login, `/users/me` e `/profile`, e `contatoEmergencia` está marcado como descontinuado |
+| Swagger contra o código | As respostas e DTOs de `/profile` e `/users/me` não expõem `contatoEmergencia`; o campo enviado em cadastro ou atualização de perfil é rejeitado com 400 |
 | Segredos no repositório | Só o `.env.example` está versionado, sem valores |
 
 Para repetir o teste do banco fora do ar: suba a API com `DATABASE_PORT`
@@ -163,18 +165,18 @@ API no ar, pare o banco e chame `GET /api/profile`.
 ## Backup e rollback
 
 Ensaio do roteiro de [`deploy-backup.md`](deploy-backup.md) num banco local de
-teste. A migration usada, `RemoveContatoEmergencia`, está fora da `development`
-até a confirmação (#48). Para repetir o ensaio, traga o arquivo com o comando de
-[`cadastro-em-etapas.md`](cadastro-em-etapas.md#contato-de-emergência), sem
-fazer commit dele.
+teste usando a migration versionada
+`1795339200000-RemoveContatoEmergenciaComCopia`.
 
 1. Crie um banco vazio, rode `npm run migration:run` e depois
-   `npm run migration:revert`. O banco fica como na produção antes do #45.
-2. Grave um usuário e um perfil com `contato_emergencia_nome` preenchido.
+   `npm run migration:revert` para voltar ao schema anterior à remoção.
+2. Insira um perfil de teste com `contato_emergencia_nome` preenchido.
 3. Faça o backup com o `mysqldump` do roteiro.
-4. `npm run migration:run`: as colunas `contato_emergencia_*` saem.
+4. `npm run migration:run`: os contatos são copiados para a tabela de backup e
+   as colunas `contato_emergencia_*` saem de `perfis`.
 5. Recrie o banco e restaure o backup: o contato volta, e
-   `npm run migration:show` mostra `RemoveContatoEmergencia` como `[ ]`.
+   `npm run migration:show` mostra
+   `RemoveContatoEmergenciaComCopia` como `[ ]`.
 
 ## App (GliCare): Home pelo resumo da API
 
@@ -269,8 +271,8 @@ e #14.
 
 **Fora da autorização:**
 
-- remover do banco as colunas do contato de emergência (depende de
-  confirmação, #48);
+- apagar permanentemente a tabela de backup do contato de emergência (depende
+  de confirmação explícita; preservá-la mantém a possibilidade de rollback);
 - textos de Termos de Uso e Política de Privacidade;
 - lista fechada de tipos de insulina;
 - regras clínicas;

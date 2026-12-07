@@ -2,10 +2,11 @@
 
 Roteiro para publicar uma versão que tem migration, com volta garantida se
 algo der errado. Ele foi ensaiado em nov/2026 no MariaDB 10.4, com a migration
-`RemoveContatoEmergencia`: backup, deploy, restauração e conferência dos dados.
+`1795339200000-RemoveContatoEmergenciaComCopia`: backup, deploy, restauração e
+conferência dos dados.
 
-O roteiro vale para qualquer migration que apague ou altere dados. A próxima é
-a `RemoveContatoEmergenciaComCopia`, que tira o contato de emergência de
+O roteiro vale para qualquer migration que apague ou altere dados. A migration
+`RemoveContatoEmergenciaComCopia` tira o contato de emergência de
 `perfis` e guarda uma cópia na tabela `perfis_contato_emergencia_backup`. Mesmo
 com essa cópia, faça o backup completo antes do deploy.
 
@@ -108,8 +109,8 @@ colunas vazias.
 ## Depois de confirmar a remoção do contato
 
 A tabela `perfis_contato_emergencia_backup` guarda dados pessoais que o produto
-não usa mais. Quando a versão estiver confirmada em produção e não houver mais
-chance de voltar, apague a tabela:
+não usa mais. Após confirmar a versão em produção e obter autorização explícita
+para eliminar permanentemente esses dados, apague a tabela:
 
 ```bash
 mysql -h HOST -P PORTA -u USUARIO -p -e "DROP TABLE BANCO.perfis_contato_emergencia_backup;"
@@ -135,7 +136,7 @@ Num banco local de teste:
    contagens de `usuarios`, `perfis` e `glicemias` bateram.
 3. Rodei `migration:run`: as colunas de contato saíram.
 4. Recriei o banco e restaurei o backup. O contato voltou igual, e
-   `migration:show` mostrou a `RemoveContatoEmergencia` como não aplicada.
+   `migration:show` mostrou `RemoveContatoEmergenciaComCopia` como não aplicada.
 
 O passo a passo para repetir está em
 [`verificacao-manual.md`](verificacao-manual.md#backup-e-rollback).
